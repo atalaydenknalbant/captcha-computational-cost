@@ -13,6 +13,8 @@ import matplotlib.pyplot as plt
 from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
 import numpy as np
 
+from figure_style import INK, PALETTE, configure_plots, save
+
 
 DATA_NAMES = {"mca_bench": "MCA Bench", "mathcaptcha": "MathCaptcha"}
 PARAMETERS = {
@@ -21,29 +23,11 @@ PARAMETERS = {
     "generated_tokens": ("Generated tokens", (16, 32, 64, 128), (1, 2, 4, 8, 16, 32)),
     "dataset_count": ("Serial requests per trial", (1, 2, 4, 8), (2, 4, 8, 16, 32)),
 }
-PALETTE = ["#245987", "#b75626", "#648796", "#8b6755"]
-INK = "#17232f"
 
 
 def load_csv(directory, name):
     with (directory / name).open(newline="", encoding="utf-8") as stream:
         return list(csv.DictReader(stream))
-
-
-def configure_plots():
-    plt.rcParams.update({
-        "font.family": "DejaVu Serif", "font.size": 8, "axes.labelsize": 8,
-        "axes.titlesize": 9, "xtick.labelsize": 7.5, "ytick.labelsize": 7.5,
-        "legend.fontsize": 7.5, "axes.spines.top": False, "axes.spines.right": False,
-        "axes.edgecolor": "#85909b", "axes.labelcolor": INK, "text.color": INK,
-        "xtick.color": INK, "ytick.color": INK, "pdf.fonttype": 42,
-    })
-
-
-def save(fig, folder, name):
-    fig.savefig(folder / f"{name}.pdf", metadata={"CreationDate": None})
-    fig.savefig(folder / f"{name}.png", dpi=320)
-    plt.close(fig)
 
 
 def dataset_figure(mca, math, folder):
@@ -55,7 +39,8 @@ def dataset_figure(mca, math, folder):
     fig, (left, right) = plt.subplots(1, 2, figsize=(7.05, 2.23))
     fig.subplots_adjust(left=.22, right=.98, bottom=.32, top=.86, wspace=.54)
     left.set_title("(a) MCA Bench training pool", loc="left", fontweight="bold")
-    left.barh(families, [train_counts[c] for c in families], height=.58, color=PALETTE)
+    left.barh(families, [train_counts[c] for c in families], height=.58,
+              color=PALETTE[0], edgecolor=INK, linewidth=.4)
     left.set_xlim(0, 74200)
     left.set_xticks([0, 20000, 40000, 60000], ["0", "20k", "40k", "60k"])
     left.set_xlabel("Training records")
@@ -69,8 +54,10 @@ def dataset_figure(mca, math, folder):
     splits = [row["split"].capitalize() for row in math]
     additions = [int(row["addition"]) for row in math]
     subtractions = [int(row["subtraction"]) for row in math]
-    right.barh(splits, additions, height=.58, color=PALETTE[0], label="Addition")
-    right.barh(splits, subtractions, left=additions, height=.58, color=PALETTE[1], label="Subtraction")
+    right.barh(splits, additions, height=.58, color=PALETTE[0],
+               edgecolor=INK, linewidth=.4, label="Addition")
+    right.barh(splits, subtractions, left=additions, height=.58, color=PALETTE[1],
+               edgecolor=INK, linewidth=.4, hatch="//", label="Subtraction")
     right.set_xlim(0, 10000)
     right.set_xticks([0, 2500, 5000, 7500], ["0", "2.5k", "5k", "7.5k"])
     right.set_xlabel("Labeled images")
@@ -132,10 +119,18 @@ def summarize_scaling(raw):
     return summary
 
 
+def series_styles(summary):
+    names = list(DATA_NAMES) + [key for key in summary if key not in DATA_NAMES]
+    styles = [("o", "-"), ("s", "--"), ("D", "-."), ("^", ":")]
+    for index, name in enumerate(names):
+        if name in summary:
+            marker, line = styles[index % len(styles)]
+            yield name, DATA_NAMES.get(name, name), PALETTE[index % len(PALETTE)], marker, line
+
+
 def scaling_figure(summary, folder):
     fig, axes = plt.subplots(2, 2, figsize=(7.05, 3.64))
     fig.subplots_adjust(left=.095, right=.97, bottom=.10, top=.83, hspace=.56, wspace=.29)
-    styles = [("o", "-"), ("s", "--")]
     for index, ((key, (label, x_ticks, y_ticks)), axis) in enumerate(zip(PARAMETERS.items(), axes.flat)):
         axis.set_xscale("log")
         axis.set_yscale("log")
@@ -148,24 +143,22 @@ def scaling_figure(summary, folder):
         axis.set_title(f"({chr(97+index)}) {label}", loc="left", fontweight="bold")
         bounds = []
         x_bounds = list(x_ticks)
-        for index, dataset in enumerate(summary):
-            display = DATA_NAMES.get(dataset, dataset)
-            color = PALETTE[index % len(PALETTE)]
-            marker, line = styles[index % len(styles)]
+        for series_index, (dataset, display, color, marker, line) in enumerate(series_styles(summary)):
             cells = summary[dataset][key]["settings"]
             xs = [cell["x"] for cell in cells]
             x_bounds.extend(xs)
             mid = np.array([cell["median"] for cell in cells])
             limits = np.array([cell["quartiles"] for cell in cells]).T
             bounds.extend(limits.ravel())
-            offset = (.987 if index == 0 else 1.013) if len(summary) == 2 else 1
+            offset = (.987 if series_index == 0 else 1.013) if len(summary) == 2 else 1
             axis.errorbar(np.array(xs)*offset, mid, yerr=[mid-limits[0], limits[1]-mid],
-                          marker=marker, linestyle=line, linewidth=1.25, markersize=4,
+                          marker=marker, linestyle=line, linewidth=1.4, markersize=4,
+                          markerfacecolor="white" if marker == "s" else color, markeredgewidth=1.0,
                           color=color, capsize=2.3, label=display)
         axis.set_ylim(min(min(bounds)*.89, min(y_ticks)*.98), max(max(bounds)*1.1, max(y_ticks)*1.02))
         axis.set_xlim(min(x_bounds)*.91, max(x_bounds)*1.14)
         axis.set_ylabel("Time (s)")
-        axis.grid(visible=True, which="major", color="#d8dde2", linewidth=.65)
+        axis.grid(visible=True, which="major", color="#dedede", linewidth=.65)
         axis.tick_params(axis="both", which="minor", length=0)
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(.54, .983),
@@ -179,16 +172,14 @@ def memory_figure(summary, folder):
     for axis, key, title in zip(axes, ("image_side", "prompt_target_tokens"),
                                 ("(a) Visual patch sweep", "(b) Prompt length sweep")):
         changes = [0.0]
-        for index, dataset in enumerate(summary):
-            display = DATA_NAMES.get(dataset, dataset)
-            color = PALETTE[index % len(PALETTE)]
-            marker, line = [("o", "-"), ("s", "--")][index % 2]
+        for dataset, display, color, marker, line in series_styles(summary):
             cells = summary[dataset][key]["settings"]
             vals = [cell["median_mem_mib"] for cell in cells]
             changes.extend(val - vals[0] for val in vals)
             axis.plot([cell["x"] for cell in cells], np.array(vals)-vals[0],
                       color=color, linestyle=line, marker=marker, markersize=4,
-                      linewidth=1.25, label=display)
+                      markerfacecolor="white" if marker == "s" else color,
+                      markeredgewidth=1.0, linewidth=1.4, label=display)
         ticks = PARAMETERS[key][1]
         axis.set_xticks(ticks)
         axis.set_ylim(min(-4, min(changes) - 2), max(145, max(changes) + 2))
@@ -205,8 +196,8 @@ def ablation_figure(raw, folder):
     if len(raw) < 2:
         raise ValueError("At least 2 matched resolution observations are required.")
     rng = np.random.default_rng(29)
-    fig, (left, right) = plt.subplots(1, 2, figsize=(7.05, 1.88))
-    fig.subplots_adjust(left=.11, right=.98, bottom=.23, top=.80, wspace=.35)
+    fig, (left, right) = plt.subplots(1, 2, figsize=(7.05, 2.10))
+    fig.subplots_adjust(left=.09, right=.98, bottom=.19, top=.68, wspace=.22)
     side_order = (224, 168)
     left.set_title("(a) Generation time per image", loc="left", fontweight="bold")
     right.set_title("(b) Validation outcomes", loc="left", fontweight="bold")
@@ -225,9 +216,12 @@ def ablation_figure(raw, folder):
     for pos, (side, color) in enumerate(zip(side_order, PALETTE)):
         times = [float(row[f"seconds_{side}"]) for row in raw]
         ok = sum(row[f"correct_{side}"] == "True" for row in raw)
-        left.scatter(pos+rng.uniform(-.16, .16, len(times)), times, color=color, alpha=.42, s=8, linewidths=0)
-        left.hlines(median(times), pos-.22, pos+.22, color=INK, linewidth=1.8)
-        right.bar(pos, ok, width=.57, color=color)
+        left.scatter(pos+rng.uniform(-.16, .16, len(times)), times, color=color,
+                     marker=("o", "s")[pos], alpha=.68, s=9, linewidths=0, label=f"{side} px")
+        left.hlines(median(times), pos-.22, pos+.22, color=INK, linewidth=1.8,
+                    label="Median" if side == side_order[-1] else "_nolegend_")
+        right.bar(pos, ok, width=.57, color=color, edgecolor=INK, linewidth=.5,
+                  hatch="//" if pos == 1 else None, label=f"{side} px")
         right.text(pos, ok+len(raw)*.02, f"{ok}/{len(raw)}", ha="center", fontsize=8.0)
         cohorts[str(side)] = {
             "correct": ok, "median_seconds": median(times), "mean_seconds": mean(times),
@@ -235,7 +229,10 @@ def ablation_figure(raw, folder):
             "peak_allocated_mib": max(float(row[f"gpu_peak_allocated_mib_{side}"]) for row in raw),
             "first_seconds": times[0],
         }
-    for axis in (left, right):
+    for axis, columns in ((left, 3), (right, 2)):
+        axis.legend(loc="lower center", bbox_to_anchor=(.5, 1.36), ncol=columns,
+                    frameon=False, borderaxespad=0, handlelength=1.6,
+                    handletextpad=.45, columnspacing=1.15, markerscale=1.4)
         axis.set_xticks([0, 1], ["224 px", "168 px"])
         axis.grid(axis="y", alpha=.25)
         axis.set_axisbelow(True)
@@ -308,6 +305,7 @@ def write_tables(folder, mca, math_tests, scaling):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--font-dir", type=Path, help="Folder containing the original TeX Gyre Termes OTF files.")
     parser.add_argument("--data", type=Path, required=True, help="Directory of measurement CSV files.")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--scaling-only", action="store_true", help="Use only scaling_trials.csv.")
@@ -318,7 +316,7 @@ def main():
     figures.mkdir(parents=True, exist_ok=True)
     raw = load_csv(args.data, "scaling_trials.csv")
     scaling = summarize_scaling(raw)
-    configure_plots()
+    configure_plots(args.font_dir)
     scaling_figure(scaling, figures)
     memory_figure(scaling, figures)
     if args.scaling_only:

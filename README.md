@@ -44,6 +44,8 @@ python analyze.py --data measurements --scaling-only --output analysis
 
 The fit uses the median time at each realized size on logarithmic axes. Each bootstrap draw resamples the 5 trials within each size setting. The script writes the slopes and 95% intervals to `analysis/scaling.json` and the runtime and memory plots to `analysis/figures`. The intervals describe timing variation on the selected inputs.
 
+Plot labels use TeX Gyre Termes 2.004, the same typeface as the manuscript. On the first run, the plotting code caches the regular and bold fonts from CTAN and verifies their checksums. For an offline build, pass `--font-dir` with the directory containing those 2 OTF files. Typst embeds the text in the vector PDF and renders the PNG from the same drawing. The green and reddish purple come from Figure 2 of [Wong's color guide in *Nature Methods*](https://doi.org/10.1038/nmeth.1618).
+
 ## Compare image resolutions
 
 `profile_resolution.py` reads a local validation CSV with the columns `sample_id,image,prompt,answer,split`. Set `split` to `validation`. Image paths are relative to the CSV. The script sorts by sample ID and evaluates the same 64 records at 168 pixels, then at 224 pixels. It uses greedy decoding with a limit of 64 new tokens. Answers are compared after whitespace normalization and case folding. The output records correctness, time, generated length, and peak allocation for each pair.

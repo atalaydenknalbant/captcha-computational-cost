@@ -4,6 +4,7 @@
 !/requirements.txt
 !/requirements-gpu.txt
 !/analyze.py
+!/figure_style.py
 !/workload.py
 !/profile_cost.py
 !/profile_resolution.py

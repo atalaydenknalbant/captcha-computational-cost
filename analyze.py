@@ -253,20 +253,27 @@ def write_tables(folder, mca, math_tests, scaling):
 
     mca_lines = []
     baseline_key = "stock_correct" if "stock_correct" in mca[0] else None
+    has_training_time = "training_worker_seconds" in mca[0]
+    column_count = 8 + bool(baseline_key) + has_training_time
     family = None
     for row in mca:
         if row["family"] != family:
             family = row["family"]
             mca_lines.append(r"\addlinespace[1.3pt]"+"\n")
-            mca_lines.append(r"\multicolumn{"+str(9 if baseline_key else 8)+r"}{l}{\textit{"+family+"}}"+row_break)
+            mca_lines.append(r"\multicolumn{"+str(column_count)+r"}{l}{\textit{"+family+"}}"+row_break)
         label = row["task"].replace("3x3", r"$3\times3$")
         pass_percent = int(row["correct"])*100/int(row["test_rows"])
-        mca_lines.append(table_row([
-            label, f"{int(row['train_rows']):,}", f"{float(row['completed_epochs']):.2f}",
-            f"{int(row['correct']):d}", f"{pass_percent:.1f}", f"{float(row['published_pass_percent']):.1f}",
-            *([f"{int(row[baseline_key])*100/int(row['test_rows']):.1f}"] if baseline_key else []),
+        values = [label, f"{int(row['train_rows']):,}", f"{float(row['completed_epochs']):.2f}"]
+        if has_training_time:
+            values.append(f"{float(row['training_worker_seconds']) / 3600:.2f}")
+        values.extend([
+            row["correct"], f"{pass_percent:.1f}",
             f"{float(row['median_test_seconds']):.2f}", f"{float(row['median_generated_tokens']):g}",
-        ]))
+            f"{float(row['published_pass_percent']):.1f}",
+        ])
+        if baseline_key:
+            values.append(f"{int(row[baseline_key]) * 100 / int(row['test_rows']):.1f}")
+        mca_lines.append(table_row(values))
     write_rows("mca_rows.tex", "McaTableRows", mca_lines)
 
     def math_row(title, field, fmt, factor=1):
@@ -281,6 +288,8 @@ def write_tables(folder, mca, math_tests, scaling):
         math_row("Peak allocated GPU (MiB)", "peak_gpu_allocated_mib", ",.0f"),
         math_row("Output limit hits", "cap_hits", ".0f"),
     ]
+    if "study_training_seconds" in math_tests[0]:
+        math_lines.append(math_row("Study training time (h)", "study_training_seconds", ".2f", 1/3600))
     write_rows("math_rows.tex", "MathTableRows", math_lines)
 
     fit_rows = []
@@ -343,6 +352,10 @@ def main():
         "mathcaptcha": math_tests, "scaling": scaling, "resolution": ablation,
         "mca_generated_token_slope_without_16_token_setting": sensitivity,
     }
+    if "max_training_updates" in mca[0]:
+        budget = sum(int(row["max_training_updates"]) for row in mca)
+        summary["mca"]["max_training_updates"] = budget
+        summary["mca"]["unused_update_budget_percent"] = 100 * (budget - len(steps)) / budget
     if "stock_correct" in mca[0]:
         summary["mca"]["untrained_base"] = {
             "correct": sum(int(row["stock_correct"]) for row in mca),

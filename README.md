@@ -6,6 +6,8 @@ On an RTX 4090 Laptop GPU, increasing the forced response from 16 to 128 tokens 
 
 The Untrained Base condition used the official Qwen3.5-4B weights with no project adapter. It passed 66 of 4,000 MCA Bench items and answered 922 of 1,062 MathCaptcha images correctly. The adapted models achieved 3,349 of 4,000 and 1,057 of 1,062, respectively. MathCaptcha requires both the formula and its integer result to match.
 
+MCA Bench task training took 23.11 hours across 20 tasks, including worker restarts. The MCA Bench study allowed 20 consecutive validation checks without improvement. For 15 tasks we trained for at least 5 epochs, then stopped when a check failed to improve that task's best validation loss. Across all 20 tasks we used 15,065 of the 145,000 updates available at 50 epochs per task. MathCaptcha training took 6.07 hours across 2 training calls, excluding the pause between them.
+
 ## Calculate a memory bound
 
 Run this command from the repository root with Python. It uses the standard library.

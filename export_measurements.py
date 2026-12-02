@@ -6,6 +6,8 @@ import hashlib
 import json
 import statistics as stats
 from collections import Counter
+from datetime import datetime
+from math import isfinite
 from pathlib import Path
 
 
@@ -27,6 +29,30 @@ def write_csv(path, records):
         writer = csv.DictWriter(stream, fieldnames=list(records[0]))
         writer.writeheader()
         writer.writerows(records)
+
+
+def math_training_seconds(training):
+    """Sum the timed training calls in the completed checkpoint chain."""
+    final = read(training / "result.json")
+    assert final["status"] == "complete"
+    completed_step = 0
+    previous_end = None
+    seconds = 0.0
+    for path in sorted(training.glob("attempt_*/result.json")):
+        attempt = read(path)
+        assert attempt["plan_sha256"] == final["plan_sha256"]
+        resume = attempt["resume"]
+        start_step = 0 if resume is None else int(resume.rsplit("-", 1)[1])
+        assert start_step == completed_step < attempt["completed_steps"]
+        start = datetime.fromisoformat(attempt["started_utc"])
+        end = datetime.fromisoformat(attempt["ended_utc"])
+        assert start <= end and (previous_end is None or previous_end <= start)
+        duration = attempt["training_seconds"]
+        assert isfinite(duration) and duration > 0
+        seconds += duration
+        completed_step, previous_end = attempt["completed_steps"], end
+    assert completed_step == final["completed_steps"] > 0
+    return seconds
 
 
 TAXONOMY = {
@@ -73,6 +99,13 @@ def main():
     assert comparison["status"] == "complete" and comparison["completed_tasks"] == 20
     task_details = {audit["tasks"][item["task"]]["directory"]: item for item in comparison["rows"]}
     assert set(task_details) == set(TAXONOMY)
+    stage = rows(campaign / "stage_costs.jsonl")
+    training_times = Counter()
+    for entry in stage:
+        if entry["stage"] == "training":
+            assert isfinite(entry["seconds"]) and entry["seconds"] >= 0
+            training_times[entry["task"]] += entry["seconds"]
+    assert set(training_times) == set(TAXONOMY)
     task_results, step_records = [], []
     for slug, (family, label) in TAXONOMY.items():
         item = task_details[slug]
@@ -133,6 +166,8 @@ def main():
             "selected_validation_loss": selected["best_loss"],
             "stock_correct": stock["correct"], "stock_generated_tokens": stock["generated_tokens"],
             "stock_generation_seconds": stock["generation_seconds"],
+            "training_worker_seconds": training_times[slug],
+            "max_training_updates": train["updates_per_epoch"] * plan["training"]["epochs_max"],
         })
     assert sum(t["train_rows"] for t in task_results) == audit["total_train"] == 92587
     assert sum(t["test_rows"] for t in task_results) == 4000
@@ -153,9 +188,9 @@ def main():
     write_csv(output / "mathcaptcha_splits.csv", math_splits)
 
     math_tests = []
-    conditions = (("Qwen3.5-4B (Untrained Base)", args.base_run / "mathcaptcha"),
-                  ("Qwen3.5-4B (ours)", math / "adapted_test"))
-    for condition, folder in conditions:
+    conditions = (("Qwen3.5-4B (Untrained Base)", args.base_run / "mathcaptcha", 0),
+                  ("Qwen3.5-4B (ours)", math / "adapted_test", math_training_seconds(math / "training")))
+    for condition, folder, training_seconds in conditions:
         result = read(folder / "result.json")
         metrics = result["metrics"]
         assert result["status"] == "complete" and result["manifest_sha256"] == math_plan["test_manifest_sha256"]
@@ -167,6 +202,7 @@ def main():
             "inference_seconds": result["inference_seconds_all_records"],
             "peak_gpu_allocated_mib": result["peak_allocated_mib"],
             "batch_size": result["batch_size"],
+            "study_training_seconds": training_seconds,
         })
     assert math_tests[0]["joint_correct"] == base["mathcaptcha"]["correct"]
     write_csv(output / "mathcaptcha_test.csv", math_tests)
@@ -200,7 +236,6 @@ def main():
                 record[f"{field}_{side}"] = pair[side][field]
         ablation_csv.append(record)
     write_csv(output / "resolution_pairs.csv", ablation_csv)
-    stage = rows(campaign / "stage_costs.jsonl")
     stages = []
     for name in dict.fromkeys(row["stage"] for row in stage):
         selected_rows = [row for row in stage if row["stage"] == name]

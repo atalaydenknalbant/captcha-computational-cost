@@ -8,6 +8,34 @@ The Untrained Base condition used the official Qwen3.5-4B weights with no projec
 
 MCA Bench task training took 23.11 hours across 20 tasks, including worker restarts. The MCA Bench study allowed 20 consecutive validation checks without improvement. For 15 tasks we trained for at least 5 epochs, then stopped when a check failed to improve that task's best validation loss. Across all 20 tasks we used 15,065 of the 145,000 updates available at 50 epochs per task. MathCaptcha training took 6.07 hours across 2 training calls, excluding the pause between them.
 
+## Benchmark demo
+
+[![Case 20 of the demo shows the aligned puzzle image and its benchmark result](docs/media/benchmark-demo.jpg)](https://raw.githubusercontent.com/atalaydenknalbant/captcha-computational-cost/main/docs/media/benchmark-demo.mp4)
+
+[Watch or download the 88 second demo](https://raw.githubusercontent.com/atalaydenknalbant/captcha-computational-cost/main/docs/media/benchmark-demo.mp4). It shows 1 addition and 1 subtraction example from MathCaptcha10k and 1 correctly scored test example from each of the 20 MCA Bench tasks. Each example displays measured time and generated tokens. The 3 manipulation animations illustrate the motions on the original puzzle images. Their scores and timing come from the saved offline evaluation.
+
+## Figures from the paper
+
+![Training record counts by task family in MCA Bench and by split in MathCaptcha10k](docs/media/dataset-composition.png)
+
+**Dataset composition.** MCA Bench contributes 20 tasks with 200 validation and 200 test items per task. The MathCaptcha10k panel shows the arithmetic dataset splits used in the study.
+
+![Examples of addition and subtraction from MathCaptcha10k and examples from all 20 MCA Bench tasks](docs/media/dataset-examples.png)
+
+**Benchmark examples.** MathCaptcha10k pairs image transcription with arithmetic. MCA Bench includes localization, visual recognition, manipulation, and text reasoning.
+
+![Runtime scaling with visual patches, input tokens, generated tokens, and serial request count](docs/media/runtime-scaling.png)
+
+**Runtime scaling.** Each point is the median of 5 measured trials at that setting. Error bars span the interquartile range.
+
+![Change in peak allocated GPU memory across visual patch and prompt length settings](docs/media/gpu-memory-scaling.png)
+
+**GPU memory scaling.** The 2 panels show changes in median peak allocation relative to the smallest setting of each sweep.
+
+![Generation times and correct answers for 64 paired validation images at 224 and 168 pixels](docs/media/resolution-ablation.png)
+
+**Image resolution.** On 64 paired MCA Bench validation images, the 224 pixel setting yielded 62 correct answers and the 168 pixel setting yielded 61. The measurements showed no reliable latency advantage at 168 pixels.
+
 ## Calculate a memory bound
 
 Run this command from the repository root with Python. It uses the standard library.

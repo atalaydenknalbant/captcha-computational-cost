@@ -10,9 +10,9 @@ MCA Bench task training took 23.11 hours across 20 tasks, including worker resta
 
 ## Benchmark demo
 
-[![Case 20 of the demo shows the aligned puzzle image and its benchmark result](docs/media/benchmark-demo.jpg)](https://raw.githubusercontent.com/atalaydenknalbant/captcha-computational-cost/main/docs/media/benchmark-demo.mp4)
+![Animated replay of 22 correctly scored Qwen3.5-4B benchmark examples](docs/media/benchmark-demo.gif)
 
-[Watch or download the 88 second demo](https://raw.githubusercontent.com/atalaydenknalbant/captcha-computational-cost/main/docs/media/benchmark-demo.mp4). It shows 1 addition and 1 subtraction example from MathCaptcha10k and 1 correctly scored test example from each of the 20 MCA Bench tasks. Each example displays measured time and generated tokens. The 3 manipulation animations illustrate the motions on the original puzzle images. Their scores and timing come from the saved offline evaluation.
+The 88 second replay shows 1 addition and 1 subtraction example from MathCaptcha10k and 1 correctly scored test example from each of the 20 MCA Bench tasks. Each example displays measured time and generated tokens. The 3 manipulation animations illustrate the motions on the original puzzle images. Their scores and timing come from the saved offline evaluation. [Download the MP4](https://raw.githubusercontent.com/atalaydenknalbant/captcha-computational-cost/main/docs/media/benchmark-demo.mp4).
 
 ## Figures from the paper
 
